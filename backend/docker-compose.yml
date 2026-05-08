@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: foresight-demo-postgres
+    environment:
+      POSTGRES_USER: foresight
+      POSTGRES_PASSWORD: foresight
+      POSTGRES_DB: shop
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - pg_stat_statements.max=10000
+    ports:
+      - "55432:5432"
+    volumes:
+      - ./docker/seed.sql:/docker-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foresight -d shop"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  workload:
+    image: postgres:16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: foresight
+    entrypoint: ["/bin/bash", "-c"]
+    # Generate a continuous workload so pg_stat_statements has data and
+    # `application_name` is populated. Each loop iteration is a different
+    # "service" name to simulate a multi-service deployment.
+    command:
+      - |
+        set -e
+        for app in checkout-svc inventory-svc reports-svc; do
+          PGAPPNAME=$$app psql -h postgres -U foresight -d shop -c "
+            SELECT count(*) FROM orders;
+            SELECT * FROM orders WHERE customer_id = 1 LIMIT 5;
+            SELECT order_id, sum(quantity) FROM order_items GROUP BY order_id LIMIT 10;
+            INSERT INTO orders (customer_id, status, total_cents) VALUES (1, 'pending', 100);
+          " > /dev/null
+        done
+        # Stay alive so docker-compose doesn't tear it down; loop forever
+        while true; do
+          for app in checkout-svc inventory-svc reports-svc; do
+            PGAPPNAME=$$app psql -h postgres -U foresight -d shop -c "
+              SELECT count(*) FROM orders WHERE created_at > now() - interval '1 hour';
+              SELECT * FROM order_items WHERE order_id = 1 LIMIT 3;
+            " > /dev/null
+          done
+          sleep 5
+        done

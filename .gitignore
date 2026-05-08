@@ -1,0 +1,33 @@
+# python
+**/__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+.coverage
+htmlcov/
+
+# uv
+backend/.venv/
+backend/uv.lock~
+
+# node
+node_modules/
+frontend/dist/
+*.log
+
+# env
+.env
+.env.local
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# project artefacts
+*.foresight.json

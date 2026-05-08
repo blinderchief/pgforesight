@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Slightly tighter monospace for SQL areas. */
+.font-mono-tight {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
